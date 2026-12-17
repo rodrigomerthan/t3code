@@ -38,3 +38,23 @@ export function subscribeBrowserClientSettingsWrites(onChange: () => void): () =
   target.addEventListener("storage", handleStorage);
   return () => target.removeEventListener("storage", handleStorage);
 }
+
+const PAINEL_STORAGE_KEY = "t3code:painel:v1";
+
+export function readBrowserPainelData(): string | null {
+  if (!hasWindow()) return null;
+  try {
+    return window.localStorage.getItem(PAINEL_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeBrowserPainelData(data: string): void {
+  if (!hasWindow()) return;
+  try {
+    window.localStorage.setItem(PAINEL_STORAGE_KEY, data);
+  } catch {
+    // Quota or privacy mode: the board stays in memory for this session.
+  }
+}

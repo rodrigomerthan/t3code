@@ -9,7 +9,12 @@ import { msg } from "gt-react";
 import { isWebUrl } from "./browser/webUrl";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
-import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
+import {
+  readBrowserClientSettings,
+  readBrowserPainelData,
+  writeBrowserClientSettings,
+  writeBrowserPainelData,
+} from "./clientPersistenceStorage";
 import { m } from "./i18n/messages";
 
 let cachedApi: LocalApi | undefined;
@@ -78,6 +83,18 @@ export function createLocalApi(): LocalApi {
           return window.desktopBridge.setClientSettings(settings);
         }
         writeBrowserClientSettings(settings);
+      },
+      getPainelData: async () => {
+        if (window.desktopBridge?.getPainelData) {
+          return window.desktopBridge.getPainelData();
+        }
+        return readBrowserPainelData();
+      },
+      setPainelData: async (data) => {
+        if (window.desktopBridge?.setPainelData) {
+          return window.desktopBridge.setPainelData(data);
+        }
+        writeBrowserPainelData(data);
       },
     },
   };

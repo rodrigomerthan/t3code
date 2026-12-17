@@ -65,6 +65,8 @@ import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
 
+const PAINEL_OWNS_HOME: boolean = true;
+
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
     // Guest links open on the owner's tunnel host in a browser with no T3 session, and must
@@ -394,7 +396,8 @@ function EventRouter({
         );
       useUiStateStore.getState().setProjectExpanded(bootstrapProjectKey, true);
 
-      if (readPathname() !== "/") {
+      // The fork's home is the project board: "/" stays there instead of jumping to the bootstrap thread.
+      if (readPathname() !== "/" || PAINEL_OWNS_HOME) {
         return;
       }
       if (skipInitialBootstrapNavigationRef.current) {

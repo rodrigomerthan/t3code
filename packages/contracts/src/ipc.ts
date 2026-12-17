@@ -1159,6 +1159,9 @@ export interface DesktopBridge {
   getLocalEnvironmentBearerToken: () => Promise<string>;
   getClientSettings: () => Promise<ClientSettings | null>;
   setClientSettings: (settings: ClientSettings) => Promise<void>;
+  /** Painel (home + Kanban) data, a JSON document kept beside the client settings. */
+  getPainelData?: () => Promise<string | null>;
+  setPainelData?: (data: string) => Promise<void>;
   getConnectionCatalog: () => Promise<string | null>;
   setConnectionCatalog: (catalog: string, sshTunnelClaim?: string) => Promise<boolean>;
   discoverSshHosts: () => Promise<readonly DesktopDiscoveredSshHost[]>;
@@ -1471,5 +1474,7 @@ export interface LocalApi {
   persistence: {
     getClientSettings: () => Promise<ClientSettings | null>;
     setClientSettings: (settings: ClientSettings) => Promise<void>;
+    getPainelData: () => Promise<string | null>;
+    setPainelData: (data: string) => Promise<void>;
   };
 }
