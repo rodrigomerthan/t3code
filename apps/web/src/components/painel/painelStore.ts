@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import { readLocalApi } from "../../localApi";
 import {
-  EMPTY_PAINEL_DATA,
+  PAINEL_PROJECTS,
   FRENTE_COLORS,
   newPainelId,
   parsePainelData,
@@ -23,11 +23,15 @@ interface PainelState {
   readonly data: PainelData;
   readonly hydrated: boolean;
   readonly hydrate: () => void;
-  readonly addFrente: (project: PainelProjectKey, name: string) => PainelFrente | null;
+  readonly addFrente: (
+    project: PainelProjectKey,
+    name: string,
+    folder?: string | null,
+  ) => PainelFrente | null;
   readonly updateFrente: (
     project: PainelProjectKey,
     frenteId: string,
-    patch: Partial<Pick<PainelFrente, "name" | "color">>,
+    patch: Partial<Pick<PainelFrente, "name" | "color" | "folder">>,
   ) => void;
   /** Deleting a frente keeps its tasks; they move to "Dia a dia". */
   readonly deleteFrente: (project: PainelProjectKey, frenteId: string) => void;
@@ -84,6 +88,14 @@ if (typeof window !== "undefined") {
 
 const now = () => new Date().toISOString();
 
+function parsedSeeded(raw: string | null, project: PainelProjectKey): boolean {
+  try {
+    return JSON.parse(raw ?? "{}")?.projects?.[project]?.seeded === true;
+  } catch {
+    return false;
+  }
+}
+
 export const usePainelStore = create<PainelState>()((set, get) => {
   const updateProject = (
     project: PainelProjectKey,
@@ -103,7 +115,7 @@ export const usePainelStore = create<PainelState>()((set, get) => {
   ) => updateProject(project, (current) => ({ ...current, tasks: update(current.tasks) }));
 
   return {
-    data: EMPTY_PAINEL_DATA,
+    data: parsePainelData(null),
     hydrated: false,
     hydrate: () => {
       if (get().hydrated) return;
@@ -115,13 +127,21 @@ export const usePainelStore = create<PainelState>()((set, get) => {
         .then((raw) => {
           // Edits made before the file finished loading would be lost, so they win.
           if (pendingSave !== null) return;
-          set({ data: parsePainelData(raw) });
+          const data = parsePainelData(raw);
+          set({ data });
+          // Seeds added on load are saved at once, so a deleted seed stays deleted.
+          if (
+            PAINEL_PROJECTS.some(
+              (config) => config.seedGroups.length > 0 && !parsedSeeded(raw, config.key),
+            )
+          )
+            scheduleSave(data);
         })
         .catch((error: unknown) => {
           console.error("Painel: não foi possível ler o quadro", error);
         });
     },
-    addFrente: (project, name) => {
+    addFrente: (project, name, folder = null) => {
       const trimmed = name.trim();
       if (!trimmed) return null;
       const existing = get().data.projects[project].frentes;
@@ -130,6 +150,7 @@ export const usePainelStore = create<PainelState>()((set, get) => {
         name: trimmed,
         color: FRENTE_COLORS[existing.length % FRENTE_COLORS.length]!,
         createdAt: now(),
+        folder: folder?.trim() || null,
       };
       updateProject(project, (current) => ({
         ...current,
@@ -146,6 +167,7 @@ export const usePainelStore = create<PainelState>()((set, get) => {
                 ...frente,
                 ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
                 ...(patch.color ? { color: patch.color } : {}),
+                ...(patch.folder !== undefined ? { folder: patch.folder?.trim() || null } : {}),
               }
             : frente,
         ),
@@ -153,6 +175,7 @@ export const usePainelStore = create<PainelState>()((set, get) => {
     },
     deleteFrente: (project, frenteId) => {
       updateProject(project, (current) => ({
+        ...current,
         frentes: current.frentes.filter((frente) => frente.id !== frenteId),
         tasks: current.tasks.map((task) =>
           task.frenteId === frenteId ? { ...task, frenteId: null, updatedAt: now() } : task,

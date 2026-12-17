@@ -21,17 +21,20 @@ import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { PainelBackdrop } from "./PainelHome";
 import { PainelFrenteDialog } from "./PainelFrenteDialog";
+import { PainelAgentes } from "./PainelAgentes";
+import { PainelClientes } from "./PainelClientes";
 import { PainelTaskDialog } from "./PainelTaskDialog";
 import {
   DIA_A_DIA_COLOR,
-  DIA_A_DIA_LABEL,
   frenteProgress,
   PAINEL_COLUMNS,
   PAINEL_TAGS,
+  projectTags,
   sortTasks,
   type PainelColumnId,
   type PainelFrente,
   type PainelProjectConfig,
+  type PainelTabId,
   type PainelTagId,
   type PainelTask,
 } from "./painelModel";
@@ -39,6 +42,12 @@ import { usePainelProject, usePainelStore } from "./painelStore";
 import { usePainelActions, usePainelHydration } from "./usePainelActions";
 
 type FrenteFilter = { kind: "all" } | { kind: "frente"; frenteId: string | null };
+
+const TAB_LABELS: Record<PainelTabId, string> = {
+  board: "Kanban",
+  clientes: "Clientes",
+  agentes: "Agentes ao vivo",
+};
 
 const DRAG_MIME = "application/x-painel-task";
 
@@ -102,6 +111,7 @@ function TaskCard({
   task,
   frente,
   showFrente,
+  ungroupedLabel,
   onOpen,
   onStartThread,
   onDropBefore,
@@ -109,6 +119,7 @@ function TaskCard({
   readonly task: PainelTask;
   readonly frente: PainelFrente | null;
   readonly showFrente: boolean;
+  readonly ungroupedLabel: string;
   readonly onOpen: () => void;
   readonly onStartThread: () => void;
   readonly onDropBefore: (taskId: string) => void;
@@ -188,7 +199,7 @@ function TaskCard({
                 className="size-1.5 rounded-full"
                 style={{ backgroundColor: frente?.color ?? DIA_A_DIA_COLOR }}
               />
-              {frente?.name ?? DIA_A_DIA_LABEL}
+              {frente?.name ?? ungroupedLabel}
             </span>
           ) : null}
           {task.tags.map((tagId) => {
@@ -242,6 +253,7 @@ function BoardColumn({
   tasks,
   frentesById,
   showFrente,
+  ungroupedLabel,
   compact,
   onDropTask,
   onOpenTask,
@@ -253,6 +265,7 @@ function BoardColumn({
   readonly tasks: readonly PainelTask[];
   readonly frentesById: ReadonlyMap<string, PainelFrente>;
   readonly showFrente: boolean;
+  readonly ungroupedLabel: string;
   readonly compact: boolean;
   readonly onDropTask: (taskId: string, beforeTaskId: string | null) => void;
   readonly onOpenTask: (taskId: string) => void;
@@ -307,6 +320,7 @@ function BoardColumn({
             task={task}
             frente={task.frenteId ? (frentesById.get(task.frenteId) ?? null) : null}
             showFrente={showFrente}
+            ungroupedLabel={ungroupedLabel}
             onOpen={() => onOpenTask(task.id)}
             onStartThread={() => onStartThread(task)}
             onDropBefore={(draggedId) => onDropTask(draggedId, task.id)}
@@ -327,6 +341,7 @@ export function PainelBoard({ config }: { readonly config: PainelProjectConfig }
   const [grouped, setGrouped] = useState(false);
   const [collapsedLanes, setCollapsedLanes] = useState<ReadonlySet<string>>(new Set());
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [tab, setTab] = useState<PainelTabId>("board");
   const [frenteDialog, setFrenteDialog] = useState<
     { mode: "create" } | { mode: "edit"; frente: PainelFrente } | null
   >(null);
@@ -401,180 +416,222 @@ export function PainelBoard({ config }: { readonly config: PainelProjectConfig }
               conversas.
             </span>
           )}
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 pt-3 pb-1">
-        <FrenteChip
-          label="Tudo"
-          color={null}
-          progress={null}
-          active={frenteFilter.kind === "all"}
-          onClick={() => setFrenteFilter({ kind: "all" })}
-        />
-        {frentes.map((frente) => (
-          <FrenteChip
-            key={frente.id}
-            label={frente.name}
-            color={frente.color}
-            progress={frenteProgress(tasks, frente.id)}
-            active={selectedFrenteId === frente.id}
-            onClick={() => setFrenteFilter({ kind: "frente", frenteId: frente.id })}
-          />
-        ))}
-        <FrenteChip
-          label={DIA_A_DIA_LABEL}
-          color={DIA_A_DIA_COLOR}
-          progress={frenteProgress(tasks, null)}
-          active={selectedFrenteId === null}
-          onClick={() => setFrenteFilter({ kind: "frente", frenteId: null })}
-        />
-        {selectedFrente ? (
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            aria-label="Editar frente"
-            title="Editar frente"
-            onClick={() => setFrenteDialog({ mode: "edit", frente: selectedFrente })}
-          >
-            <PencilIcon />
-          </Button>
-        ) : null}
-        <Button size="xs" variant="ghost-muted" onClick={() => setFrenteDialog({ mode: "create" })}>
-          <PlusIcon />
-          Frente
-        </Button>
-      </div>
-
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-1 pb-3">
-        {PAINEL_TAGS.map((tag) => {
-          const active = tagFilter.has(tag.id);
-          return (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => {
-                const next = new Set(tagFilter);
-                if (active) next.delete(tag.id);
-                else next.add(tag.id);
-                setTagFilter(next);
-              }}
-              className={cn(
-                "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                active ? "border-transparent" : "border-border text-muted-foreground",
-              )}
-              style={active ? { backgroundColor: `${tag.color}33`, color: tag.color } : undefined}
-            >
-              {tag.label}
-            </button>
-          );
-        })}
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            size="xs"
-            variant={grouped ? "secondary" : "ghost-muted"}
-            onClick={() => setGrouped(!grouped)}
-          >
-            <Rows3Icon />
-            Agrupar por frente
-          </Button>
-        </div>
-      </div>
-
-      {grouped ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
-          <div className="sticky top-0 z-10 flex gap-3 bg-background pb-1 pl-0">
-            {PAINEL_COLUMNS.map((column) => (
-              <div
-                key={column.id}
-                className="flex flex-1 items-center gap-2 px-3 text-sm font-semibold"
-              >
-                <span
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: COLUMN_ACCENTS[column.id] }}
-                />
-                {column.label}
-              </div>
-            ))}
-          </div>
-          {lanes.map((lane) => {
-            const laneFrenteId = lane.frente?.id ?? null;
-            const laneTasks = visibleTasks.filter((task) => task.frenteId === laneFrenteId);
-            const collapsed = collapsedLanes.has(lane.key);
-            const progress = frenteProgress(tasks, laneFrenteId);
-            return (
-              <div key={lane.key} className="flex flex-col gap-2">
+          {config.tabs.length > 1 ? (
+            <nav className="ml-auto flex gap-1 rounded-full bg-black/25 p-1" aria-label="Seções">
+              {config.tabs.map((id) => (
                 <button
+                  key={id}
                   type="button"
-                  className="flex cursor-pointer items-center gap-2 text-sm font-medium"
-                  onClick={() => {
-                    const next = new Set(collapsedLanes);
-                    if (collapsed) next.delete(lane.key);
-                    else next.add(lane.key);
-                    setCollapsedLanes(next);
-                  }}
-                >
-                  {collapsed ? (
-                    <ChevronRightIcon className="size-4" />
-                  ) : (
-                    <ChevronDownIcon className="size-4" />
+                  aria-pressed={tab === id}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "cursor-pointer rounded-full px-3 py-1 text-sm font-medium transition-colors",
+                    tab === id ? "bg-white text-black" : "text-white/80 hover:bg-white/15",
                   )}
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: lane.frente?.color ?? DIA_A_DIA_COLOR }}
-                  />
-                  {lane.frente?.name ?? DIA_A_DIA_LABEL}
-                  <span className="text-xs text-muted-foreground">
-                    {progress.done}/{progress.total}
-                  </span>
+                >
+                  {TAB_LABELS[id]}
                 </button>
-                {collapsed ? null : (
-                  <div className="flex gap-3">
-                    {PAINEL_COLUMNS.map((column) => (
-                      <BoardColumn
-                        key={column.id}
-                        columnId={column.id}
-                        label={column.label}
-                        compact
-                        tasks={laneTasks.filter((task) => task.column === column.id)}
-                        frentesById={frentesById}
-                        showFrente={false}
-                        onDropTask={(taskId, before) =>
-                          moveTask(taskId, column.id, before, laneFrenteId)
-                        }
-                        onOpenTask={setOpenTaskId}
-                        onStartThread={onStartThread}
-                        onAddTask={
-                          column.id === "todo" ? (title) => addTask(title, laneFrenteId) : null
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              ))}
+            </nav>
+          ) : null}
         </div>
+      </div>
+
+      {tab === "clientes" ? (
+        <PainelClientes
+          config={config}
+          onOpenClient={(frenteId) => {
+            setFrenteFilter({ kind: "frente", frenteId });
+            setTab("board");
+          }}
+          onNewClient={() => setFrenteDialog({ mode: "create" })}
+          onEditClient={(frente) => setFrenteDialog({ mode: "edit", frente })}
+        />
+      ) : tab === "agentes" ? (
+        <PainelAgentes />
       ) : (
-        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-4">
-          {PAINEL_COLUMNS.map((column) => (
-            <BoardColumn
-              key={column.id}
-              columnId={column.id}
-              label={column.label}
-              compact={false}
-              tasks={visibleTasks.filter((task) => task.column === column.id)}
-              frentesById={frentesById}
-              showFrente={frenteFilter.kind === "all"}
-              onDropTask={(taskId, before) => moveTask(taskId, column.id, before)}
-              onOpenTask={setOpenTaskId}
-              onStartThread={onStartThread}
-              onAddTask={
-                column.id === "todo" ? (title) => addTask(title, defaultNewTaskFrente) : null
-              }
+        <>
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 pt-3 pb-1">
+            <FrenteChip
+              label="Tudo"
+              color={null}
+              progress={null}
+              active={frenteFilter.kind === "all"}
+              onClick={() => setFrenteFilter({ kind: "all" })}
             />
-          ))}
-        </div>
+            {frentes.map((frente) => (
+              <FrenteChip
+                key={frente.id}
+                label={frente.name}
+                color={frente.color}
+                progress={frenteProgress(tasks, frente.id)}
+                active={selectedFrenteId === frente.id}
+                onClick={() => setFrenteFilter({ kind: "frente", frenteId: frente.id })}
+              />
+            ))}
+            <FrenteChip
+              label={config.ungroupedLabel}
+              color={DIA_A_DIA_COLOR}
+              progress={frenteProgress(tasks, null)}
+              active={selectedFrenteId === null}
+              onClick={() => setFrenteFilter({ kind: "frente", frenteId: null })}
+            />
+            {selectedFrente ? (
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={`Editar ${config.group.singular.toLowerCase()}`}
+                title={`Editar ${config.group.singular.toLowerCase()}`}
+                onClick={() => setFrenteDialog({ mode: "edit", frente: selectedFrente })}
+              >
+                <PencilIcon />
+              </Button>
+            ) : null}
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              onClick={() => setFrenteDialog({ mode: "create" })}
+            >
+              <PlusIcon />
+              {config.group.singular}
+            </Button>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-1 pb-3">
+            {projectTags(config).map((tag) => {
+              const active = tagFilter.has(tag.id);
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  onClick={() => {
+                    const next = new Set(tagFilter);
+                    if (active) next.delete(tag.id);
+                    else next.add(tag.id);
+                    setTagFilter(next);
+                  }}
+                  className={cn(
+                    "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                    active ? "border-transparent" : "border-border text-muted-foreground",
+                  )}
+                  style={
+                    active ? { backgroundColor: `${tag.color}33`, color: tag.color } : undefined
+                  }
+                >
+                  {tag.label}
+                </button>
+              );
+            })}
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                size="xs"
+                variant={grouped ? "secondary" : "ghost-muted"}
+                onClick={() => setGrouped(!grouped)}
+              >
+                <Rows3Icon />
+                Agrupar por {config.group.singular.toLowerCase()}
+              </Button>
+            </div>
+          </div>
+
+          {grouped ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+              <div className="sticky top-0 z-10 flex gap-3 bg-background pb-1 pl-0">
+                {PAINEL_COLUMNS.map((column) => (
+                  <div
+                    key={column.id}
+                    className="flex flex-1 items-center gap-2 px-3 text-sm font-semibold"
+                  >
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: COLUMN_ACCENTS[column.id] }}
+                    />
+                    {column.label}
+                  </div>
+                ))}
+              </div>
+              {lanes.map((lane) => {
+                const laneFrenteId = lane.frente?.id ?? null;
+                const laneTasks = visibleTasks.filter((task) => task.frenteId === laneFrenteId);
+                const collapsed = collapsedLanes.has(lane.key);
+                const progress = frenteProgress(tasks, laneFrenteId);
+                return (
+                  <div key={lane.key} className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      className="flex cursor-pointer items-center gap-2 text-sm font-medium"
+                      onClick={() => {
+                        const next = new Set(collapsedLanes);
+                        if (collapsed) next.delete(lane.key);
+                        else next.add(lane.key);
+                        setCollapsedLanes(next);
+                      }}
+                    >
+                      {collapsed ? (
+                        <ChevronRightIcon className="size-4" />
+                      ) : (
+                        <ChevronDownIcon className="size-4" />
+                      )}
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ backgroundColor: lane.frente?.color ?? DIA_A_DIA_COLOR }}
+                      />
+                      {lane.frente?.name ?? config.ungroupedLabel}
+                      <span className="text-xs text-muted-foreground">
+                        {progress.done}/{progress.total}
+                      </span>
+                    </button>
+                    {collapsed ? null : (
+                      <div className="flex gap-3">
+                        {PAINEL_COLUMNS.map((column) => (
+                          <BoardColumn
+                            key={column.id}
+                            columnId={column.id}
+                            label={column.label}
+                            compact
+                            tasks={laneTasks.filter((task) => task.column === column.id)}
+                            frentesById={frentesById}
+                            showFrente={false}
+                            ungroupedLabel={config.ungroupedLabel}
+                            onDropTask={(taskId, before) =>
+                              moveTask(taskId, column.id, before, laneFrenteId)
+                            }
+                            onOpenTask={setOpenTaskId}
+                            onStartThread={onStartThread}
+                            onAddTask={
+                              column.id === "todo" ? (title) => addTask(title, laneFrenteId) : null
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-4">
+              {PAINEL_COLUMNS.map((column) => (
+                <BoardColumn
+                  key={column.id}
+                  columnId={column.id}
+                  label={column.label}
+                  compact={false}
+                  tasks={visibleTasks.filter((task) => task.column === column.id)}
+                  frentesById={frentesById}
+                  showFrente={frenteFilter.kind === "all"}
+                  ungroupedLabel={config.ungroupedLabel}
+                  onDropTask={(taskId, before) => moveTask(taskId, column.id, before)}
+                  onOpenTask={setOpenTaskId}
+                  onStartThread={onStartThread}
+                  onAddTask={
+                    column.id === "todo" ? (title) => addTask(title, defaultNewTaskFrente) : null
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <PainelTaskDialog config={config} taskId={openTaskId} onClose={() => setOpenTaskId(null)} />

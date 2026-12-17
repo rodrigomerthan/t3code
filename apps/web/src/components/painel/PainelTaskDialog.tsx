@@ -29,9 +29,8 @@ import {
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import {
-  DIA_A_DIA_LABEL,
   PAINEL_COLUMNS,
-  PAINEL_TAGS,
+  projectTags,
   type PainelColumnId,
   type PainelProjectConfig,
   type PainelTask,
@@ -214,7 +213,7 @@ function TaskEditor({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            Frente
+            {config.group.singular}
             <select
               className={selectClassName}
               value={task.frenteId ?? ""}
@@ -224,7 +223,7 @@ function TaskEditor({
                 })
               }
             >
-              <option value="">{DIA_A_DIA_LABEL}</option>
+              <option value="">{config.ungroupedLabel}</option>
               {frentes.map((frente) => (
                 <option key={frente.id} value={frente.id}>
                   {frente.name}
@@ -234,44 +233,46 @@ function TaskEditor({
           </label>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">Tags</span>
-          <div className="flex flex-wrap gap-1.5">
-            {PAINEL_TAGS.map((tag) => {
-              const active = task.tags.includes(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    store().updateTask(config.key, task.id, {
-                      tags: active
-                        ? task.tags.filter((candidate) => candidate !== tag.id)
-                        : [...task.tags, tag.id],
-                    })
-                  }
-                  className={cn(
-                    "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                    active ? "border-transparent" : "border-border text-muted-foreground",
-                  )}
-                  style={
-                    active ? { backgroundColor: `${tag.color}33`, color: tag.color } : undefined
-                  }
-                >
-                  {tag.label}
-                </button>
-              );
-            })}
+        {projectTags(config).length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-muted-foreground">Tags</span>
+            <div className="flex flex-wrap gap-1.5">
+              {projectTags(config).map((tag) => {
+                const active = task.tags.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      store().updateTask(config.key, task.id, {
+                        tags: active
+                          ? task.tags.filter((candidate) => candidate !== tag.id)
+                          : [...task.tags, tag.id],
+                      })
+                    }
+                    className={cn(
+                      "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                      active ? "border-transparent" : "border-border text-muted-foreground",
+                    )}
+                    style={
+                      active ? { backgroundColor: `${tag.color}33`, color: tag.color } : undefined
+                    }
+                  >
+                    {tag.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         {task.column === "hold" ? (
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Esperando o quê / quem?
             <Input
               value={holdReason}
-              placeholder="Ex.: aprovação do Alan"
+              placeholder="Ex.: aprovação do cliente"
               onChange={(event) => setHoldReason(event.target.value)}
               onBlur={commitText}
             />

@@ -34,15 +34,21 @@ function FrenteForm({
   const editing = state.mode === "edit" ? state.frente : null;
   const [name, setName] = useState(editing?.name ?? "");
   const [color, setColor] = useState<string | null>(editing?.color ?? null);
+  const [folder, setFolder] = useState(editing?.folder ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const store = usePainelStore.getState;
+  const group = config.group;
 
   const submit = () => {
     if (!name.trim()) return;
     if (editing) {
-      store().updateFrente(config.key, editing.id, { name, ...(color ? { color } : {}) });
+      store().updateFrente(config.key, editing.id, {
+        name,
+        folder,
+        ...(color ? { color } : {}),
+      });
     } else {
-      const created = store().addFrente(config.key, name);
+      const created = store().addFrente(config.key, name, folder);
       if (created && color) store().updateFrente(config.key, created.id, { color });
       if (created) onCreated(created);
     }
@@ -52,21 +58,41 @@ function FrenteForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{editing ? "Editar frente" : "Nova frente"}</DialogTitle>
+        <DialogTitle>
+          {editing
+            ? `Editar ${group.singular.toLowerCase()}`
+            : `Nov${group.article} ${group.singular.toLowerCase()}`}
+        </DialogTitle>
         <DialogDescription>
-          Uma frente agrupa as tasks de um projeto grande. Tasks soltas ficam em “Dia a dia”.
+          {group.singular === "Cliente"
+            ? `Cada cliente tem o seu quadro de tasks. Tasks que não são de cliente ficam em “${config.ungroupedLabel}”.`
+            : `Uma frente agrupa as tasks de um projeto grande. Tasks soltas ficam em “${config.ungroupedLabel}”.`}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel className="flex flex-col gap-4">
         <Input
           autoFocus
           value={name}
-          placeholder="Ex.: Checkout novo"
+          placeholder={
+            group.singular === "Cliente" ? "Ex.: Contabilidade Brasiliense" : "Ex.: Checkout novo"
+          }
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") submit();
           }}
         />
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          Pasta (opcional, vai junto no prompt)
+          <Input
+            value={folder}
+            placeholder={
+              group.singular === "Cliente"
+                ? "fabrica/clientes/nome-do-cliente"
+                : "2-paineis/checkout"
+            }
+            onChange={(event) => setFolder(event.target.value)}
+          />
+        </label>
         <div className="flex flex-wrap gap-2">
           {FRENTE_COLORS.map((candidate) => (
             <button
@@ -95,7 +121,7 @@ function FrenteForm({
                 onClose();
               }}
             >
-              Excluir (tasks vão para Dia a dia)
+              Excluir (tasks vão para {config.ungroupedLabel})
             </Button>
           ) : (
             <Button
@@ -103,7 +129,7 @@ function FrenteForm({
               className="mr-auto"
               onClick={() => setConfirmDelete(true)}
             >
-              Excluir frente
+              Excluir {group.singular.toLowerCase()}
             </Button>
           )
         ) : null}

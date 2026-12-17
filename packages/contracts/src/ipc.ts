@@ -1162,6 +1162,8 @@ export interface DesktopBridge {
   /** Painel (home + Kanban) data, a JSON document kept beside the client settings. */
   getPainelData?: () => Promise<string | null>;
   setPainelData?: (data: string) => Promise<void>;
+  /** Personal fork: JSON status of the Ecclesia agents, read over SSH from the VPS. */
+  getEcclesiaAgentes?: () => Promise<string>;
   getConnectionCatalog: () => Promise<string | null>;
   setConnectionCatalog: (catalog: string, sshTunnelClaim?: string) => Promise<boolean>;
   discoverSshHosts: () => Promise<readonly DesktopDiscoveredSshHost[]>;
