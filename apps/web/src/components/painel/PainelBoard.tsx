@@ -174,8 +174,8 @@ function TaskCard({
         <Button
           size="icon-xs"
           variant="ghost"
-          title="Abrir no Claude"
-          aria-label="Abrir no Claude"
+          title="Abrir conversa"
+          aria-label="Abrir conversa"
           className="-mt-0.5 -mr-1 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100"
           onClick={(event) => {
             event.stopPropagation();

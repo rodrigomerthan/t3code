@@ -131,7 +131,10 @@ function ThreadRow({
           <span className={cn("truncate text-sm", !started && "text-muted-foreground italic")}>
             {title}
           </span>
-          <span className="text-2xs text-muted-foreground">{formatDate(link.createdAt)}</span>
+          <span className="text-2xs text-muted-foreground">
+            {formatDate(link.createdAt)}
+            {shell?.modelSelection.model ? ` · ${shell.modelSelection.model}` : ""}
+          </span>
         </div>
         <Button size="xs" variant="ghost" onClick={onOpen}>
           <ExternalLinkIcon />
@@ -296,7 +299,8 @@ function TaskEditor({
           </div>
           {task.threads.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Nenhuma conversa ainda. “Abrir no Claude” cria uma já com o contexto desta task.
+              Nenhuma conversa ainda. “Abrir conversa” cria uma já com o contexto desta task.
+              Escolha o modelo (Claude, Codex…) na caixa de texto antes de enviar.
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -351,7 +355,7 @@ function TaskEditor({
           }}
         >
           <SquareTerminalIcon />
-          Abrir no Claude
+          Abrir conversa
         </Button>
       </DialogFooter>
     </>
